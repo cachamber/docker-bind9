@@ -1,0 +1,4 @@
+#!/usr/bin/with-contenv bash
+
+cd /config || exit
+exec /usr/sbin/named -f -u abc -c /config/named.conf

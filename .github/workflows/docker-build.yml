@@ -1,0 +1,157 @@
+name: Build & Publish Docker Image
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+    paths-ignore:
+      - 'CHANGELOG.md'
+  pull_request:
+    branches:
+      - main
+    paths-ignore:
+      - 'CHANGELOG.md'
+  schedule:
+    # Weekly rebuild to pick up Alpine and BIND9 security updates
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  docker:
+    name: Build, Smoke Test & Push
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Compute build date
+        id: build
+        run: echo "date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,prefix=sha-
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build local image for smoke test
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: docker-bind9:smoke
+          build-args: |
+            BUILD_DATE=${{ steps.build.outputs.date }}
+            VERSION=${{ steps.meta.outputs.version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test BIND9 container
+        run: |
+          set -euo pipefail
+          TEST_DIR=$(mktemp -d)
+          mkdir -p "$TEST_DIR/config" "$TEST_DIR/log"
+          chmod 0777 "$TEST_DIR/config" "$TEST_DIR/log"
+
+          cat > "$TEST_DIR/config/named.conf" <<'EOF'
+          options {
+              directory "/config";
+              pid-file "/log/named.pid";
+              listen-on { 127.0.0.1; };
+              listen-on-v6 { none; };
+              recursion no;
+              allow-query { any; };
+          };
+
+          zone "example.test" {
+              type master;
+              file "/config/db.example.test";
+          };
+          EOF
+
+          cat > "$TEST_DIR/config/db.example.test" <<'EOF'
+          $TTL 60
+          @   IN SOA  ns1.example.test. admin.example.test. (
+                          1 3600 600 86400 60 )
+          @   IN NS   ns1.example.test.
+          ns1 IN A    127.0.0.1
+          test IN A   192.0.2.42
+          EOF
+
+          docker run --rm --entrypoint /usr/sbin/named docker-bind9:smoke -v
+          docker run --rm -v "$TEST_DIR/config:/config:ro" \
+            --entrypoint /usr/bin/named-checkconf docker-bind9:smoke -z /config/named.conf
+
+          docker run -d --name bind9-smoke \
+            -e PUID=1000 \
+            -e PGID=1000 \
+            -e TZ=UTC \
+            -v "$TEST_DIR/config:/config" \
+            -v "$TEST_DIR/log:/log" \
+            docker-bind9:smoke
+          trap 'docker logs bind9-smoke || true; docker rm -f bind9-smoke || true; rm -rf "$TEST_DIR"' EXIT
+
+          for i in $(seq 1 30); do
+            RESULT=$(docker exec bind9-smoke dig +short +time=1 +tries=1 @127.0.0.1 test.example.test A 2>/dev/null || true)
+            if [ "$RESULT" = "192.0.2.42" ]; then
+              echo "Smoke test passed after ${i}s (test.example.test -> ${RESULT})."
+              exit 0
+            fi
+            sleep 1
+          done
+
+          echo "BIND9 container failed DNS smoke test within 30s."
+          exit 1
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push multi-arch image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            BUILD_DATE=${{ steps.build.outputs.date }}
+            VERSION=${{ steps.meta.outputs.version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

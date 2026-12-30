@@ -1,0 +1,7 @@
+.env
+.env.local
+config/
+log/
+*.swp
+*.swo
+.DS_Store

@@ -1,0 +1,24 @@
+services:
+  bind:
+    image: ghcr.io/cachamber/docker-bind9:latest
+    container_name: bind
+    environment:
+      - TZ=UTC
+      - PUID=1000
+      - PGID=1000
+    volumes:
+      - ./config:/config
+      - ./log:/log
+      - /etc/localtime:/etc/localtime:ro
+    ports:
+      - "53:53/tcp"
+      - "53:53/udp"
+      - "953:953/tcp"
+      - "5353:5353/tcp"
+    # Optional healthcheck (requires localhost queries to be allowed)
+    # healthcheck:
+    #   test: ["CMD-SHELL", "dig +short @127.0.0.1 version.bind chaos txt >/dev/null || exit 1"]
+    #   interval: 30s
+    #   timeout: 5s
+    #   retries: 3
+    restart: unless-stopped
