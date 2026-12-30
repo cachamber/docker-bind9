@@ -4,7 +4,7 @@
 [![Update Changelog](https://github.com/cachamber/docker-bind9/actions/workflows/changelog.yml/badge.svg)](https://github.com/cachamber/docker-bind9/actions/workflows/changelog.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Lightweight multi-architecture (`linux/amd64`, `linux/arm64`) **BIND9** Docker container built on [`ghcr.io/linuxserver/baseimage-alpine:3.21`](https://github.com/linuxserver/docker-baseimage-alpine) with s6-overlay process management.
+Lightweight multi-architecture (`linux/amd64`, `linux/arm64`) **BIND9** Docker container built on [`ghcr.io/linuxserver/baseimage-alpine:3.25`](https://github.com/linuxserver/docker-baseimage-alpine) with s6-overlay process management and custom [LinuxServer container branding](https://docs.linuxserver.io/general/container-branding/).
 
 ## Included Packages
 
@@ -90,6 +90,10 @@ docker run -d \
 | `53` | TCP / UDP | Standard DNS queries and zone transfers |
 | `953` | TCP | RNDC remote control channel |
 | `5353` | TCP | Optional alternate / mDNS / custom listener port |
+
+## Custom Branding
+
+Container startup logs use custom branding at [`root/etc/s6-overlay/s6-rc.d/init-adduser/branding`](root/etc/s6-overlay/s6-rc.d/init-adduser/branding), following the [LinuxServer Container Branding guide](https://docs.linuxserver.io/general/container-branding/).
 
 ## Building Locally
 
