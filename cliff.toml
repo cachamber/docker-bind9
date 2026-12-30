@@ -9,6 +9,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Conventional Commits](https://www.conventionalcommits.org/).
+
 """
 body = """
 {% if version %}\
@@ -21,9 +22,9 @@ body = """
 {% for commit in commits %}
 - {% if commit.scope %}**{{ commit.scope }}:** {% endif %}\
 {% if commit.breaking %}[**breaking**] {% endif %}\
-{{ commit.message | upper_first }}\
-{% if commit.remote.pr_number %} (#{{ commit.remote.pr_number }}){% endif %}\
- ([{{ commit.id | truncate(length=7, end="") }}](https://github.com/cachamber/docker-bind9/commit/{{ commit.id }}))
+{{ commit.message | upper_first }} \
+{% if commit.remote.pr_number %}(#{{ commit.remote.pr_number }}) {% endif %}\
+([{{ commit.id | truncate(length=7, end="") }}](https://github.com/cachamber/docker-bind9/commit/{{ commit.id }}))
 {%- endfor %}
 {% endfor %}\n
 """
