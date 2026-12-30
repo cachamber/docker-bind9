@@ -9,6 +9,7 @@ and this project adheres to [Conventional Commits](https://www.conventionalcommi
 
 ### Added
 
+- Upgrade to baseimage-alpine 3.25 and add custom LSIO branding ([207cf03](https://github.com/cachamber/docker-bind9/commit/207cf031f328e40fdfa163f4704e10667ff26e54))
 - Initial multi-arch bind9 container, docs, and CI workflows ([dd3db6f](https://github.com/cachamber/docker-bind9/commit/dd3db6f22471f059e6f71fd127e6aad6d4062742))
 
 ### Fixed
